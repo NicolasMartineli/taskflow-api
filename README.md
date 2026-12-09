@@ -1,6 +1,6 @@
 # TaskFlow API
 
-REST API for team task management: organize teams, projects, tasks and comments in one place, with real business rules, JWT authentication, centralized role-based authorization (RBAC), interactive OpenAPI documentation, observability, dynamic filtering and standardized error responses.
+REST API for team task management: organize teams, projects, tasks and comments in one place, with real business rules, JWT authentication, centralized role-based authorization (RBAC), interactive OpenAPI documentation, observability, containerization, dynamic filtering and standardized error responses.
 
 ## About the Project
 
@@ -8,7 +8,7 @@ TaskFlow is a backend project built to practice, in a realistic scenario, the de
 
 Users create **teams**, invite other users as members with a per-team role (`ADMIN` or `MEMBER`), organize work in **projects**, track **tasks** with status, priority and assignee, and discuss them through **comments**. Access rules depend on team membership (for example, a user can be an `ADMIN` in one team and a `MEMBER` in another), enforcing robust domain-level authorization.
 
-**Current status:** Core API operations, stateless JWT authentication, centralized RBAC authorization, exception handling, interactive API documentation (Swagger UI) and observability (structured logging and Spring Boot Actuator metrics) are fully implemented and verified.
+**Current status:** Core API operations, stateless JWT authentication, centralized RBAC authorization, exception handling, interactive API documentation (Swagger UI), observability (structured logging and Spring Boot Actuator metrics), environment-based configuration, a Dockerized build and a cloud deployment on AWS are fully implemented and verified.
 
 ## Tech Stack
 
@@ -20,7 +20,9 @@ Users create **teams**, invite other users as members with a per-team role (`ADM
 - SLF4J / Logback (logging)
 - PostgreSQL
 - MapStruct and Lombok
-- Docker / Docker Compose (database and pgAdmin)
+- Docker / Docker Compose (local database and pgAdmin, plus the full application stack)
+- Docker Hub (container image registry)
+- AWS (EC2 and RDS for PostgreSQL)
 - Maven
 
 ## Domain Model
@@ -73,7 +75,10 @@ Users create **teams**, invite other users as members with a per-team role (`ADM
 - **Stateless Authentication**: Login endpoint issuing JWT tokens signed with HS256 and BCrypt password hashing.
 - **Centralized Service-Layer Authorization**: Enforced via `TeamAccessService` with a strict find-then-check pattern across all domain operations.
 - **Interactive API Documentation**: OpenAPI specification and Swagger UI with Bearer token authentication, grouped endpoints and documented response codes.
-- **Observability**: Rolling log files, per-package log levels, a colored console and Spring Boot Actuator endpoints (`health`, `info`, `metrics`) with restricted access, plus custom business metrics.
+- **Observability**: Rolling log files, per-package log levels, request correlation ids in request logs and Spring Boot Actuator endpoints (`health`, `info`, `metrics`) with restricted access, plus custom business metrics.
+- **Environment-Based Configuration**: Separate `dev` and `prod` profiles, with secrets and connection settings supplied through environment variables and never stored in the repository.
+- **Containerized Build**: Multi-stage Dockerfile (JDK to build, JRE to run, non-root user) and a Docker Compose stack with the application and its database.
+- **Cloud Deployment**: Container image published to Docker Hub and deployed on AWS, with the database on a private RDS instance.
 - **Dynamic Filtering & Pagination**: Powered by Spring Data JPA `Specification` (users by name/email; tasks by project, status, priority, and assignee).
 - **Data Encapsulation**: DTOs implemented as Java records; domain entities are mapped using MapStruct and never exposed directly.
 - **Auto-Association**: Team creation automatically binds the logged-in user as team `ADMIN`; comment authors are extracted automatically from the security context.
@@ -129,15 +134,44 @@ To try the protected endpoints from Swagger UI:
 2. Click **Authorize**, paste **only the token** (without the `Bearer ` prefix) and confirm.
 3. Every request sent from the page now includes the `Authorization` header.
 
+## Configuration & Profiles
+
+The application uses Spring profiles for the settings that change between environments, and environment variables for secrets and connection data. No production secret is stored in the repository.
+
+| Profile | Used for | Highlights |
+|---|---|---|
+| `dev` (default) | Local development | Database on `localhost`, log file with rotation, `DEBUG` level and a colored console |
+| `prod` | Containers and cloud | Every connection setting from environment variables, console-only logs at `INFO`, `ddl-auto: validate` |
+
+The `dev` profile is active by default. Containers run with `SPRING_PROFILES_ACTIVE=prod`.
+
+### Environment variables
+
+| Variable | Purpose | Required |
+|---|---|---|
+| `SPRING_PROFILES_ACTIVE` | Active profile (`dev` by default, `prod` in containers) | In production |
+| `DB_URL` | JDBC URL of the database | In production |
+| `DB_USERNAME` | Database user | In production |
+| `DB_PASSWORD` | Database password | In production |
+| `JWT_SECRET` | JWT signing secret (minimum 32 characters) | In every environment |
+| `JWT_EXPIRATION_MINUTES` | Token lifetime in minutes (default `60`) | Optional |
+
+The `prod` profile validates the database schema instead of changing it. On the very first start against an empty database, run the application once with `SPRING_JPA_HIBERNATE_DDL_AUTO=update` to create the tables, then remove that variable.
+
 ## Observability
 
 ### Logging
 
-Logging uses SLF4J with Logback and is configured in `application.yml`.
+Logging uses SLF4J with Logback. The settings are split by profile.
 
-- **Log file:** `logs/taskflow-api.log`, rotated at 10 MB per file, keeping 7 days of history and at most 100 MB in total. The `logs/` folder is ignored by Git.
-- **Levels:** `INFO` by default, `DEBUG` for the application package and for the SQL executed by Hibernate, and `INFO` for Spring Security.
-- **Console:** colored output for readability. The log file has the same messages without color codes.
+| | `dev` profile | `prod` profile |
+|---|---|---|
+| Destination | Console and the file `logs/taskflow-api.log` | Console only (read it with `docker logs`) |
+| Level | `INFO` by default, `DEBUG` for the application package and for the SQL executed by Hibernate | `INFO` |
+| Format | Colored console, plain file | Plain, with the request id |
+
+- **Log file (dev):** rotated at 10 MB per file, keeping 7 days of history and at most 100 MB in total. The `logs/` folder is ignored by Git.
+- **Request id:** every log line produced while handling a request carries that request's id, which makes it possible to follow a single request across the logs.
 - **What is logged:** business events (such as user registration, logins, team creation and membership changes) at `INFO`, and suspicious events (such as failed logins and denied access) at `WARN`.
 - **What is never logged:** passwords, password hashes and tokens. Users are identified by id, not by email.
 
@@ -170,6 +204,22 @@ Besides the metrics provided by Spring Boot, the application records business me
 | `taskflow.tasks.created` | none | Tasks created |
 
 Example: `GET /actuator/metrics/taskflow.login.attempts?tag=result:failure`.
+
+## Deployment
+
+The application is packaged as a Docker image and runs on AWS.
+
+```
+Internet  →  EC2 (application container)  →  RDS PostgreSQL (private)
+```
+
+- **Image:** built with a multi-stage Dockerfile and published to Docker Hub with numbered version tags.
+- **Application:** runs on an EC2 instance as a container with the `prod` profile. Its configuration comes from environment variables stored in an env file on the server, outside the image.
+- **Database:** PostgreSQL on Amazon RDS, not reachable from the internet. Its security group only accepts connections from the instance that runs the application.
+- **Network:** SSH is restricted to the administrator's IP address, and only the application port is public.
+- **Updating:** build and push a new image tag, pull it on the instance and recreate the container.
+
+> **Note:** the cloud environment is currently stopped to avoid costs. It can be started again on demand.
 
 ## API Overview
 
@@ -223,16 +273,26 @@ All errors return a standardized JSON structure:
 ## Project Structure
 
 ```
-src/main/java/com/nicolasmartineli/taskflow_api
-├── configs        # Spring configuration (Security, JWT, OpenAPI, Beans)
-├── controllers    # REST Controllers
-├── dtos           # Request/Response DTO records
-├── exceptions     # Custom business exceptions & GlobalExceptionHandler
-├── mappers        # MapStruct mapping interfaces
-├── models         # JPA entities and Enums
-├── repositories   # Spring Data Repositories & Specifications
-├── security       # JWT, CurrentUserService & SecurityErrorHandler
-└── services       # Business logic & authorization checks (TeamAccessService)
+.
+├── Dockerfile                    # Multi-stage image build
+├── docker-compose.yml            # Local database and pgAdmin
+├── docker-compose.prod.yml       # Application + database stack
+├── .env.example                  # Names of the variables used by the compose stack
+└── src/main
+    ├── java/com/nicolasmartineli/taskflow_api
+    │   ├── configs        # Spring configuration (Security, JWT, OpenAPI, Beans)
+    │   ├── controllers    # REST Controllers
+    │   ├── dtos           # Request/Response DTO records
+    │   ├── exceptions     # Custom business exceptions & GlobalExceptionHandler
+    │   ├── mappers        # MapStruct mapping interfaces
+    │   ├── models         # JPA entities and Enums
+    │   ├── repositories   # Spring Data Repositories & Specifications
+    │   ├── security       # JWT, CurrentUserService & SecurityErrorHandler
+    │   └── services       # Business logic & authorization checks (TeamAccessService)
+    └── resources
+        ├── application.yml        # Settings shared by every environment
+        ├── application-dev.yml    # Local development
+        └── application-prod.yml   # Production
 ```
 
 ## How to Run
@@ -242,11 +302,11 @@ src/main/java/com/nicolasmartineli/taskflow_api
 - Maven
 - Docker & Docker Compose
 
-### Execution Steps
+### Option 1: Local development (`dev` profile)
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com/nicolasmartineli/taskflow-api.git
+   git clone [https://github.com/nicolasmartineli/taskflow-api.git](https://github.com/nicolasmartineli/taskflow-api.git)
    cd taskflow-api
    ```
 
@@ -255,7 +315,7 @@ src/main/java/com/nicolasmartineli/taskflow_api
    docker compose up -d
    ```
 
-3. **Configure Environment Variables:**
+3. **Configure the JWT secret:**
    Set the mandatory `JWT_SECRET` key (minimum 32 characters / 256 bits):
    ```bash
    # Linux / macOS / Git Bash
@@ -264,17 +324,38 @@ src/main/java/com/nicolasmartineli/taskflow_api
    # PowerShell
    $env:JWT_SECRET="your-at-least-32-character-long-secret-key"
    ```
-   Optional: `JWT_EXPIRATION_MINUTES` changes the token lifetime (default `60`).
 
 4. **Run the Application:**
    ```bash
    ./mvnw spring-boot:run
    ```
-   The API will start at `http://localhost:8080`.
+   The API will start at `http://localhost:8080` with the `dev` profile.
 
-5. **Explore the API:**
-    - Swagger UI: `http://localhost:8080/swagger-ui.html`
-    - Health check: `http://localhost:8080/actuator/health`
+### Option 2: Run with Docker (`prod` profile)
+
+This runs the application and its database as containers, the same way it runs in the cloud.
+
+1. **Create your `.env` file** from the example and fill in the values (it is ignored by Git):
+   ```bash
+   cp .env.example .env
+   ```
+
+2. **Build and start the stack:**
+   ```bash
+   docker compose -f docker-compose.prod.yml up -d --build
+   ```
+
+3. **Follow the logs:**
+   ```bash
+   docker compose -f docker-compose.prod.yml logs -f app
+   ```
+
+The API is available at `http://localhost:8080`. The database data is kept in a Docker volume, so it survives restarts.
+
+### Explore the API
+
+- Swagger UI: `http://localhost:8080/swagger-ui.html`
+- Health check: `http://localhost:8080/actuator/health`
 
 ## Roadmap
 
@@ -292,8 +373,9 @@ src/main/java/com/nicolasmartineli/taskflow_api
     - [x] Standardized 401, 403, and 404 security responses
 - [x] Documentation with Swagger / OpenAPI
 - [x] Observability & Metrics (Logging, Spring Boot Actuator & Micrometer)
-- [ ] Application containerization (Dockerfile)
-- [ ] Cloud Deployment (AWS)
+- [x] Environment-based configuration (dev and prod profiles)
+- [x] Application containerization (Dockerfile and Compose stack)
+- [x] Cloud Deployment (AWS)
 - [ ] Unit & Integration Test Suite
 - [ ] OAuth2 / Keycloak integration
 
