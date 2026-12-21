@@ -75,7 +75,7 @@ Users create **teams**, invite other users as members with a per-team role (`ADM
 - **Stateless Authentication**: Login endpoint issuing JWT tokens signed with HS256 and BCrypt password hashing.
 - **Centralized Service-Layer Authorization**: Enforced via `TeamAccessService` with a strict find-then-check pattern across all domain operations.
 - **Interactive API Documentation**: OpenAPI specification and Swagger UI with Bearer token authentication, grouped endpoints and documented response codes.
-- **Observability**: Rolling log files, per-package log levels, request correlation ids in request logs and Spring Boot Actuator endpoints (`health`, `info`, `metrics`) with restricted access, plus custom business metrics.
+- **Observability**: Rolling log files, per-package log levels, a request id on the log lines of each request and Spring Boot Actuator endpoints (`health`, `info`, `metrics`) with restricted access, plus custom business metrics.
 - **Environment-Based Configuration**: Separate `dev` and `prod` profiles, with secrets and connection settings supplied through environment variables and never stored in the repository.
 - **Containerized Build**: Multi-stage Dockerfile (JDK to build, JRE to run, non-root user) and a Docker Compose stack with the application and its database.
 - **Cloud Deployment**: Container image published to Docker Hub and deployed on AWS, with the database on a private RDS instance.
@@ -209,6 +209,8 @@ Example: `GET /actuator/metrics/taskflow.login.attempts?tag=result:failure`.
 
 The application is packaged as a Docker image and runs on AWS.
 
+> **Note:** the cloud environment is currently stopped to avoid costs. It can be started again on demand.
+
 ```
 Internet  →  EC2 (application container)  →  RDS PostgreSQL (private)
 ```
@@ -218,8 +220,6 @@ Internet  →  EC2 (application container)  →  RDS PostgreSQL (private)
 - **Database:** PostgreSQL on Amazon RDS, not reachable from the internet. Its security group only accepts connections from the instance that runs the application.
 - **Network:** SSH is restricted to the administrator's IP address, and only the application port is public.
 - **Updating:** build and push a new image tag, pull it on the instance and recreate the container.
-
-> **Note:** the cloud environment is currently stopped to avoid costs. It can be started again on demand.
 
 ## API Overview
 
@@ -306,7 +306,7 @@ All errors return a standardized JSON structure:
 
 1. **Clone the repository:**
    ```bash
-   git clone [https://github.com/nicolasmartineli/taskflow-api.git](https://github.com/nicolasmartineli/taskflow-api.git)
+   git clone https://github.com/nicolasmartineli/taskflow-api.git
    cd taskflow-api
    ```
 
