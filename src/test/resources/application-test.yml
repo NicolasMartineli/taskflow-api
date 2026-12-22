@@ -1,0 +1,8 @@
+security:
+  jwt:
+    secret: segredo-usado-somente-nos-testes-com-mais-de-32-caracteres
+
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
