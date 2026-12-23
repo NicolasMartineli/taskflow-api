@@ -2,8 +2,8 @@ package com.nicolasmartineli.taskflow_api.services;
 
 import com.nicolasmartineli.taskflow_api.dtos.login.LoginRequest;
 import com.nicolasmartineli.taskflow_api.dtos.login.LoginResponse;
-import com.nicolasmartineli.taskflow_api.security.CustomUserDetails;
-import com.nicolasmartineli.taskflow_api.security.JwtService;
+import com.nicolasmartineli.taskflow_api.CustomUserDetails;
+import com.nicolasmartineli.taskflow_api.JwtService;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

@@ -1,6 +1,6 @@
 package com.nicolasmartineli.taskflow_api.configs;
 
-import com.nicolasmartineli.taskflow_api.security.SecurityErrorHandler;
+import com.nicolasmartineli.taskflow_api.SecurityErrorHandler;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;

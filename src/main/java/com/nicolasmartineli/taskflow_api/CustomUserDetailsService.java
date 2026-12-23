@@ -1,4 +1,4 @@
-package com.nicolasmartineli.taskflow_api.security;
+package com.nicolasmartineli.taskflow_api;
 
 import com.nicolasmartineli.taskflow_api.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;

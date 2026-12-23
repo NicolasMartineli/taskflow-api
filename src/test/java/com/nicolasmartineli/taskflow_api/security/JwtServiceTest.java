@@ -1,5 +1,6 @@
 package com.nicolasmartineli.taskflow_api.security;
 
+import com.nicolasmartineli.taskflow_api.JwtService;
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

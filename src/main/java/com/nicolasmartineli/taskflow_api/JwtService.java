@@ -1,4 +1,4 @@
-package com.nicolasmartineli.taskflow_api.security;
+package com.nicolasmartineli.taskflow_api;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.GrantedAuthority;

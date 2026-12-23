@@ -1,4 +1,4 @@
-package com.nicolasmartineli.taskflow_api.security;
+package com.nicolasmartineli.taskflow_api;
 
 import com.nicolasmartineli.taskflow_api.exceptions.ApiError;
 import jakarta.servlet.http.HttpServletRequest;
