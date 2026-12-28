@@ -86,5 +86,4 @@ public class CommentService {
         log.info("Comment deleted: commentId={}, taskId={}, deletedBy={}",
                 id, taskId, currentUser.getId());
     }
-
 }
