@@ -89,7 +89,6 @@ public class TeamService {
         User user = currentUserService.getCurrentUser();
         repository.delete(team);
         log.info("Team deleted: teamId={}, userId={}", team.getId(), user.getId());
-        repository.delete(team);
     }
 
     private Team findTeamOrThrow(UUID id) {

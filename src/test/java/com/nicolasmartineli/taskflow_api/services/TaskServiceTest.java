@@ -72,8 +72,8 @@ public class TaskServiceTest {
         project.setTeam(team);
 
         TaskCreateRequest request = new TaskCreateRequest(
-                "Minha tarefa",
-                "Descrição da tarefa",
+                "My task",
+                "Description",
                 null,
                 TaskPriority.MEDIUM,
                 LocalDate.now().plusDays(1),
@@ -116,8 +116,8 @@ public class TaskServiceTest {
         project.setTeam(team);
 
         TaskCreateRequest taskCreateRequest = new TaskCreateRequest(
-                "Minha tarefa",
-                "Descrição da tarefa",
+                "My task",
+                "Description",
                 null,
                 TaskPriority.MEDIUM,
                 LocalDate.now().plusDays(1),
@@ -159,8 +159,8 @@ public class TaskServiceTest {
 
 
         TaskUpdateRequest taskUpdateRequest = new TaskUpdateRequest(
-                "Título atualizado",
-                "Descrição atualizada",
+                "Updated description",
+                "Updated description",
                 TaskStatus.TODO,
                 TaskPriority.MEDIUM,
                 LocalDate.now().plusDays(1),
