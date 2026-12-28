@@ -44,9 +44,6 @@ public class TaskServiceTest {
     ProjectRepository projectRepository;
 
     @Mock
-    UserRepository userRepository;
-
-    @Mock
     TeamMembershipRepository teamMembershipRepository;
 
     @Mock
